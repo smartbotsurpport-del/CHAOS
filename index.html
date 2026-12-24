@@ -61,7 +61,7 @@ button{transition:transform .08s,filter .15s}button:active{transform:scale(.94);
 </style>
 <canvas id=world></canvas><canvas id=ui></canvas>
 <div id=lobby>
-<header><strong><i>///</i> KOZIX STUDIOS</strong><span>●　ONLINE　 /　 V7.0</span></header>
+<header><strong><i>///</i> KOZIX STUDIOS</strong><span>●　ONLINE　 /　 V12.0</span></header>
 <main><small>LINK　 //　 DISTRICT 84</small><h1>CHAOS <i>26</i></h1>
 <p class=caption>13 VS 13　 /　 팀 데스매치　 <b>온라인 2~26명 · 연습 봇 25</b></p>
 <div class=bar>장비 세팅 <span>슬롯 선택 후 아래 무기를 눌러 교체</span></div>
@@ -4141,25 +4141,35 @@ globalThis.winSide=()=>on()&&hp[0]!==hp[1]?+(hp[1]>hp[0]):zt[0]===zt[1]?-1:+(zt[
 globalThis.gotCore=c=>{if(c)hp=[c[0],c[1]]};
 globalThis.putBoard=B=>{if(!noC)B.c=hp.map(Math.ceil);return jn($e("board"),B).catch(x=>{if(B.c){noC=1;delete B.c;return jn($e("board"),B).catch(As)}As(x)})};
 let reset=LY;LY=(...a)=>{hp=[100,100],done=0;return reset(...a)};
-let walk=gO;gO=p=>{if(!on())return walk(p);let s=(p.team?-1:1)*(role(p)===1?-1:1),tx=s*112;if(s*p.x<95)tx=s*(Math.abs(p.z)<4?100:88);let dx=tx-p.x,dz=-p.z,a=Math.atan2(dx,dz);if(zo(dx,dz)<(role(p)===1?12:4))a=Zt()*6.28;if(zo(p.x-(p.ox??999),p.z-(p.oz??999))<.8)a+=(Zt()-.5)*4;p.ox=p.x,p.oz=p.z;return a};
+let originalBot=Yp;
+// Objective-first arcade AI: shared flow fields, persistent lanes, independent aim.
+let fields=new Map();
+function waypoint(x,z){x=Math.round(x);z=Math.round(z);for(let r=0;r<15;r++)for(let a=0;a<16;a++){let q=x+Math.round(Math.cos(a*Math.PI/8)*r),v=z+Math.round(Math.sin(a*Math.PI/8)*r);if(rr(q+.5,v+.5))return [q,v]}return [0,0]}
+function steer(p,x,z){let key=x+','+z,goal=fields.get(key);if(!goal){goal=waypoint(x,z);fields.set(key,goal)}let f=lO(...goal),ix=Math.floor(p.x+ft),iz=Math.floor(p.z+Bt),best=1e9,angle=p.dir||0;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){if(!dx&&!dz)continue;let j=ix+dx+(iz+dz)*Ge,xx=ix+dx-ft+.5-p.x,zz=iz+dz-Bt+.5-p.z;if(!PY[j]||!rr(p.x+xx*.6,p.z+zz*.6))continue;let score=f[j]+.25*Math.hypot(xx,zz);if(score<best){best=score;angle=Math.atan2(xx,zz)}}return angle}
+Yp=(p,dt)=>{if(!on())return originalBot(p,dt);let t=rY[p.team?No().skr:No().skb]||rY[1],s=p.team?-1:1,home=-s*112,enemy=s*112,slot=p.id%13,lane=slot%2?1:-1,edge=lane*92,guard=slot===0||slot===7;
+let inv=wA.filter(q=>q.hp&&q.team!==p.team&&Math.hypot(q.x-home,q.z)<32);let defend=guard&&(inv.length||hp[p.team]<35),tx=enemy,tz=0;
+if(defend){tx=home;tz=inv.length?Math.round(inv[0].z/8)*8:0}else if(slot<9){if(!p.plan||p.plan.life!==p.life||p.plan.safe!==p.safe&&p.safe>H){p.plan={life:p.life,safe:p.safe,stage:0}}let plan=p.plan;if(plan.stage===0&&Math.abs(p.z-edge)<8)plan.stage=1;if(plan.stage===1&&s*p.x>101)plan.stage=2;if(plan.stage===0){tx=-s*48;tz=edge}else if(plan.stage===1){tx=s*112;tz=edge}}
+let dist=Math.hypot(p.x-tx,p.z-tz),target=null,best=t.sight;for(let q of wA){if(q.team===p.team||!q.hp||H<q.safe||(SA&&!Ti(q)))continue;let d=bo(p,q);if(d<best&&vY(p,q)){best=d;target=q}}
+if(H>(p.navAt||0)||p.navAt>H+1){p.navAt=H+.13+Zt()*.07;p.dir=steer(p,tx,tz)}let a=p.dir||0,speed=(target?10.5:15)*No().spd;if(dist<5){speed=target?2:0;a+=Math.PI/2}if(target&&best<3){a+=Math.PI/3;speed=5*No().spd}let ox=p.x,oz=p.z;Zp(p,Math.sin(a)*dt*speed,Math.cos(a)*dt*speed);if(Math.hypot(p.x-ox,p.z-oz)<dt*.5&&dist>5){for(let off of [1,-1,2,-2]){Zp(p,Math.sin(a+off)*dt*speed,Math.cos(a+off)*dt*speed);if(Math.hypot(p.x-ox,p.z-oz)>dt*.5)break}p.navAt=0}p.aim=target?Math.atan2(target.x-p.x,p.z-target.z):KA-a;
+if(target&&H>p.next){p.next=H+(.24+Zt()*.28)*t.cd;p.safe=0;p.fire=(p.fire||0)+1;let hit=Zt()<t.hit*(target===$?.6:1);let end=he(target.x+(hit?0:Zt()*3-1.5),target.y+1,target.z);Ac(he(p.x,p.y+1.18,p.z),end,p.team);if(hit){tc(p,target,t.dmg);ya(end,p.team,3)}}};
 let move=uO;uO=d=>{let x=$?.x,z=$?.z;move(d);if(on()&&$&&$.hp&&role($)===3&&zo($.x-x,$.z-z)<2)Zp($,($.x-x)*.3,($.z-z)*.3)};
 let cores=[0,1].map(k=>{let s=k?1:-1,c=k?io:Cn,g=di(WA,s*112,0,0),m=(geo,o)=>{let q=new st(geo,new ni({color:c,...o}));g.add(q);return q},gem=di(g,0,5,0);GA(gem,0,0,0,2.6,2.6,2.6,c).rotation.set(.78,0,.62);
 m(new ml(10,.3,8,48),{}).rotation.x=KA/2;m(new oh(10,24,16),{transparent:!0,opacity:.1,depthWrite:!1,side:ci});m(new nh(.5,.5,90,8,1,!0),{transparent:!0,opacity:.45,depthWrite:!1,fog:!1}).position.y=50;
 for(let z of[-6.5,6.5])GA(g,-s*18,7.1,z,1.6,1.5,1.6,c),GA(g,-s*19.3,7.2,z,1.8,.4,.4,Ut);return{g,gem}});
 let hud=document.createElement("div"),red=document.createElement("div");hud.style.cssText="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;font:900 13px sans-serif;color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap";red.style.cssText="position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #ff1744";document.body.append(red,hud);
 (function f(){requestAnimationFrame(f);let d=Math.min(.1,Math.max(0,H-lh));lh=H;let M=on(),live=M&&(wt==="play"||wt==="broadcast")&&!to;
-cores.forEach((c,k)=>{c.g.visible=M&&wt!=="lobby";c.gem.rotation.y=H*1.4;c.gem.position.y=5+.4*pt(H*2);c.gem.scale.setScalar(.45+hp[k]/180)});
+cores.forEach((c,k)=>{c.g.visible=M&&wt!=="lobby";c.gem.rotation.y=H*(hp[k]<35?4:1.4);c.gem.rotation.z=.18*pt(H*3);c.gem.position.y=5+.65*pt(H*3);c.gem.scale.setScalar(.45+hp[k]/180)});
 hud.hidden=!live,red.hidden=!0;if(!live){if(M&&wt==="end"&&hp[0]!==hp[1])R("title").textContent=(hp[0]>hp[1]?"블루":"레드")+"팀 승리!  코어 "+Math.ceil(hp[0])+" : "+Math.ceil(hp[1]);return}
-if(SA&&(it.pause||Ft()<OA.start))return;let auth=!SA||qt,T=SA?(Ft()-OA.start)/1e3:H,rush=T%60>45?2:1,fire=H-shot>1||H<shot;if(fire)shot=H;
+if(SA&&(it.pause||Ft()<OA.start))return;let auth=!SA||qt,T=SA?(Ft()-OA.start)/1e3:H,rush=T%60>45?1.25:1,fire=H-shot>1||H<shot;if(fire)shot=H;
 let P=wA.filter(p=>p.hp>0&&(!SA||Ti(p))),heal=(p,v)=>{if(!auth||p.hp>=100)return;p.acc=(p.acc||0)+v*d;if(p.acc>=1)p.hp=Math.min(100,p.hp+(p.acc|0)),p.acc%=1,Oe=!0},alarm=0,info="";
 for(let k of[0,1]){let s=k?1:-1,x=s*112,att=0,def=0,fix=0;for(let p of P){let D=zo(p.x-x,p.z),r=role(p);if(p.team===k){D<10&&(def++,r===1&&(fix=1));r===1&&D<30&&heal(p,4)}else{D<10&&(att+=[2,1,1,1.5][r]);D<28&&$&&$.team===k&&(alarm=1)}}
-if(!done){let old=Math.ceil(hp[k]);if(att&&!def)hp[k]=Math.max(0,hp[k]-Math.min(att,4)*rush*d);else if(fix&&!att)hp[k]=Math.min(100,hp[k]+.6*d);if(auth&&SA&&old!==Math.ceil(hp[k]))Oe=!0}
+if(!done){let old=Math.ceil(hp[k]);if(att>def)hp[k]=Math.max(0,hp[k]-Math.min((att-def)*.25,1.25)*rush*d);else if(fix&&!att)hp[k]=Math.min(100,hp[k]+.8*d);if(auth&&SA&&old!==Math.ceil(hp[k]))Oe=!0}
 if($&&$.team!==k&&zo($.x-x,$.z)<10)info=def?"적이 지키는 중! 먼저 처치해":"💻 코어 해킹 중!";
 if(fire)for(let z of[-6.5,6.5]){let p=P.find(p=>p.team!==k&&H>=p.safe&&zo(p.x-(x-s*18),p.z-z)<20);p&&(Ac(he(x-s*19,7.2,z),he(p.x,p.y+1,p.z),k),auth&&(p.hp=Math.max(Math.min(p.hp,10),p.hp-6),Oe=!0))}}
 for(let p of P)if(role(p)===2)for(let q of P)q.team===p.team&&zo(p.x-q.x,p.z-q.z)<8&&heal(q,5);
-let lose=hp.findIndex(v=>v<=0);if(lose>=0&&!done){done=1;SY({key:"",big:(lose?"블루":"레드")+"팀이 코어를 파괴했다!",rank:5});if(auth)setTimeout(()=>{SA?_p():wt==="play"&&RC(!0)},1500)}
+let lose=hp.findIndex(v=>v<=0);if(lose>=0&&!done){done=1;SY({key:"",big:(lose?"블루":"레드")+"팀이 코어를 파괴했다!",rank:5});for(let j=0;j<8;j++)ya(he((lose?1:-1)*112,2+j*.7,0),lose,12);if(auth)setTimeout(()=>{SA?_p():wt==="play"&&RC(!0)},1500)}
 red.hidden=!alarm||H%1>.5;if(alarm&&(H-beep>4||H<beep))beep=H,Ee(430,.3,.2);
 if(++tick%8)return;let bar=(k,c,n)=>`<span style="color:${c}">${n} 코어 ${Math.ceil(hp[k])}%<i style="display:block;width:110px;height:6px;background:linear-gradient(90deg,${c} ${hp[k]}%,#fff3 0)"></i></span>`;
-hud.innerHTML=`<div style="display:flex;gap:16px">${bar(0,"#45e9ff","블루")}${bar(1,"#ff5578","레드")}</div>`+(alarm?"<b style=color:#ff5578>⚠ 기지 침입! 돌아가서 막아!</b>":info||($?RN[role($)]+" · 적 코어 "+Math.round(zo($.x-($.team?-112:112),$.z))+"m":""))+(rush>1?"<br>⚡ 해킹 러시 2배!":"")})()})();
+hud.innerHTML=`<div style="display:flex;gap:16px">${bar(0,"#45e9ff","블루")}${bar(1,"#ff5578","레드")}</div>`+(alarm?"<b style=color:#ff5578>⚠ 기지 침입! 돌아가서 막아!</b>":info||($?RN[role($)]+" · 적 코어 "+Math.round(zo($.x-($.team?-112:112),$.z))+"m":""))+(rush>1?"<br>⚡ 해킹 러시 +25%!":"")})()})();
 })();
 </script></html>
